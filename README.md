@@ -471,8 +471,9 @@ keeps the test files out of it.
 - To read the functions of other packages, paircheck analyzes every
   dependency, the standard library included. golangci-lint caches what that
   analysis leaves, and only its first run pays for it; the command keeps no
-  cache, and on a module of two hundred packages takes about twice the time
-  and memory it took without.
+  cache, and on x/tools and golangci-lint, of about two hundred packages each,
+  takes 1.3 to 1.8 times the time and 1.5 to 2 times the memory it took
+  without, up to 4 GiB.
 - A rule on an interface method matches calls through that interface, and
   calls on the concrete types `implementations` lists, not on every type
   implementing it.
