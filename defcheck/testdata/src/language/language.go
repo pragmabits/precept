@@ -3,7 +3,7 @@
 package language
 
 func shortDeclaration() {
-	cfgFirst, err := pair() // want `"cfgFirst" is forbidden by pattern "cfg" for local-var$`
+	cfgFirst, err := pair()       // want `"cfgFirst" is forbidden by pattern "cfg" for local-var$`
 	cfgFirst, cfgSecond := pair() // want `"cfgSecond" is forbidden by pattern "cfg" for local-var$`
 	use(cfgFirst, cfgSecond, err)
 }
