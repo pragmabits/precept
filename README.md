@@ -199,7 +199,8 @@ and as golangci-lint settings.
   satisfier. `defer-first` also reports a call made before that `defer`, where
   a panic would leave the obligation open; a satisfier, a builtin and the
   arguments of the deferred satisfier do not count. A panic that comes from no
-  call, such as a nil dereference, is still not seen.
+  call, such as a nil dereference, is still not seen: under `require-defer`, a
+  `defer` written right after the trigger leaves no room for one.
 - Where the trigger returns an error, the obligation exists only on the path
   where it is nil: after `if err != nil { return err }` there is nothing to
   discharge. A check reads the trigger's error until another value is stored in
