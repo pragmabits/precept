@@ -39,10 +39,12 @@ const (
 // any other text but disable, since golangci-lint compares the mode only with
 // strict and disable.
 func generatedOf(golangci map[string]any) (Generated, error) {
-	linters, _ := golangci["linters"].(map[string]any)
-	exclusions, _ := linters["exclusions"].(map[string]any)
+	exclusions, err := sectionOf(golangci, "linters", "exclusions")
+	if err != nil {
+		return "", err
+	}
 	value := exclusions["generated"]
-	if empty, isMap := value.(map[string]any); value == nil || isMap && len(empty) == 0 {
+	if value == nil {
 		return GeneratedStrict, nil
 	}
 	mode, isText := text(value)

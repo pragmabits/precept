@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -45,10 +44,11 @@ type exclusions struct {
 // at its commas, and refused where golangci-lint refuses it. The presets are
 // only checked. The command's own file, nil here, excludes nothing.
 func exclusionsOf(golangci map[string]any) (exclusions, error) {
-	linters, _ := golangci["linters"].(map[string]any)
-	section, _ := linters["exclusions"].(map[string]any)
+	section, err := sectionOf(golangci, "linters", "exclusions")
+	if err != nil {
+		return exclusions{}, err
+	}
 	var found exclusions
-	var err error
 	if found.warnUnused, err = warnUnusedOf(section["warn-unused"]); err != nil {
 		return exclusions{}, err
 	}
@@ -312,63 +312,13 @@ func checkPresets(value any) error {
 }
 
 // warnUnusedOf reads linters.exclusions.warn-unused as golangci-lint decodes
-// it, weakly typed: text as strconv.ParseBool reads it, with the empty text
-// false, a number as whether it is not zero, and a key left empty as false.
+// it, a boolean, with a key left empty false.
 func warnUnusedOf(value any) (bool, error) {
-	switch typed := value.(type) {
-	case nil:
-		return false, nil
-	case bool:
-		return typed, nil
-	case int:
-		return typed != 0, nil
-	case int64:
-		return typed != 0, nil
-	case uint64:
-		return typed != 0, nil
-	case float64:
-		return typed != 0, nil
-	case string:
-		if typed == "" {
-			return false, nil
-		}
-		parsed, err := strconv.ParseBool(typed)
-		if err != nil {
-			return false, errWarnUnused
-		}
-		return parsed, nil
+	warnUnused, isBoolean := booleanOf(value, false)
+	if !isBoolean {
+		return false, errWarnUnused
 	}
-	return false, errWarnUnused
-}
-
-// listOf reads a list of texts as golangci-lint decodes it, weakly typed: a
-// text split at its commas, with the empty text no element; a list of values
-// read as text, an empty element as the empty text; an empty map, or a key
-// left empty, as no element; and another single value as a list of one.
-func listOf(value any) ([]string, bool) {
-	switch typed := value.(type) {
-	case nil:
-		return nil, true
-	case string:
-		if typed == "" {
-			return nil, true
-		}
-		return strings.Split(typed, ","), true
-	case map[string]any:
-		return nil, len(typed) == 0
-	case []any:
-		texts := make([]string, 0, len(typed))
-		for _, element := range typed {
-			single, isText := text(element)
-			if element != nil && !isText {
-				return nil, false
-			}
-			texts = append(texts, single)
-		}
-		return texts, true
-	}
-	single, isText := text(value)
-	return []string{single}, isText
+	return warnUnused, nil
 }
 
 // relativeTo is a mode of run.relative-path-mode: what the paths of

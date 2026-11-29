@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -21,7 +22,7 @@ var (
 	)
 	errVetBuildTags = errors.New(
 		"run.build-tags cannot be applied under go vet: " +
-			"pass -tags to go vet, with a configuration without the key",
+			"pass -tags to go vet, with a configuration that writes no tag",
 	)
 	errVetDirectory = errors.New(
 		"run.relative-path-mode wd cannot be followed under go vet, " +
@@ -113,7 +114,7 @@ func vetAnalyzer[T any](
 	}
 	tests, err := vetTests(setup)
 	if err != nil {
-		return vetting{}, err
+		return vetting{}, setup.refusal(err)
 	}
 	analyzer, err := build(config)
 	if err != nil {
@@ -131,10 +132,11 @@ func vetAnalyzer[T any](
 
 // vetTests reads the run section of setup under go vet, which builds the
 // packages and runs the tool in the directory of each: whether the findings in
-// the test files are kept, as run.tests says. Build tags, which would leave
+// the test files are kept, as run.tests says. A build tag, which would leave
 // files out of what go vet built, and paths read from the working directory,
-// which the tool does not know, are refused; the modules download mode
-// changes nothing go vet analyzes.
+// which the tool does not know, are refused; a blank tag, which go reads as
+// no tag, is none, and the modules download mode changes nothing go vet
+// analyzes.
 func vetTests(setup Setup) (bool, error) {
 	tests, err := testsOf(setup.section[flagTests])
 	if err != nil {
@@ -145,7 +147,7 @@ func vetTests(setup Setup) (bool, error) {
 		return false, err
 	}
 	switch {
-	case len(tags) > 0:
+	case slices.ContainsFunc(tags, func(tag string) bool { return strings.TrimSpace(tag) != "" }):
 		return false, errVetBuildTags
 	case setup.relative == relativeToDirectory:
 		return false, errVetDirectory

@@ -643,7 +643,7 @@ func TestAnalyzeRefusesInvalidConfig(t *testing.T) {
 		{
 			defect: "both settings",
 			content: "linters:\n  settings:\n    defcheck:\n      rules: []\n" +
-				"    custom:\n      defcheck:\n        settings:\n          rules: []\n",
+				"    custom:\n      defcheck:\n        type: module\n        settings:\n          rules: []\n",
 			want: "both native and module plugin defcheck settings",
 		},
 	}

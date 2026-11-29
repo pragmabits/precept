@@ -286,8 +286,13 @@ packages load.
 `-c`, `--config` takes a file with the rules, as above, or a `.golangci.yml`
 carrying them in its settings, native or as a module plugin. A `.golangci.yml`
 carrying both is refused: golangci-lint applies the module plugin's, and the
-file does not say which the command should. Flags follow the GNU style:
-before, between or after the packages, and `--` ends them.
+file does not say which the command should. A module plugin written of
+`type: module` with no settings runs with no rule, as golangci-lint runs it,
+and so do native settings written empty or null. The command's own custom
+linter, written with neither `type: module` nor a `path`, or with both, is
+refused, as golangci-lint refuses it; the custom linters of other names are
+not read. Flags follow the GNU style: before, between or after the packages,
+and `--` ends them.
 
 The `_test.go` files are analyzed too, those of the package and those of its
 external `_test` package, as golangci-lint analyzes them. `--tests=false`
@@ -338,8 +343,12 @@ From a `.golangci.yml` the command reads only the paircheck settings, those
 four keys of `run`, `tests`, `build-tags`, `modules-download-mode` and
 `relative-path-mode`, and `linters.exclusions`. Their keys may be written in
 any case, as golangci-lint reads them, and two keys that differ only in case
-are refused, inside a rule of `linters.exclusions.rules` too. It does not
-follow any other key of golangci-lint's.
+are refused, inside a rule of `linters.exclusions.rules` too. A key holding
+nothing but empty maps and nulls is read as left out, as golangci-lint reads
+it, but `run.tests` and `run.modules-download-mode`, which golangci-lint reads
+as written; and a section written as anything but a map is refused, but
+`linters.settings.custom`, which may be a list of maps. It does not follow
+any other key of golangci-lint's.
 
 `-v`, `--version` prints the version the binary was built from, such as `v0.1.0`.
 
@@ -362,9 +371,10 @@ finding in the Go file, where the command prints it.
 
 go vet builds the packages, under its own build flags, and of the `run`
 section the tool follows what it can. `run.tests: false` drops the findings in
-the test files, which go vet analyzes all the same. `run.build-tags` is
-refused, since go vet builds the packages without them: pass the tags to go
-vet as `-tags`, with a configuration that does not write the key.
+the test files, which go vet analyzes all the same. A `run.build-tags` that
+names a tag is refused, since go vet builds the packages without it: pass the
+tags to go vet as `-tags`, with a configuration that writes no tag. A blank
+tag, which go reads as none, names none.
 `run.relative-path-mode: wd` is refused too, since the tool runs in the
 directory of each package, from which `gomod` and `gitroot` are read.
 `run.modules-download-mode` changes nothing go vet analyzes, and plays no
@@ -407,7 +417,7 @@ paircheck is available as a
 project that uses it declares the build in its own `.custom-gcl.yml`:
 
 ```yaml
-version: v2.14.0
+version: v2.15.0
 plugins:
   - module: github.com/pragmabits/precept
     import: github.com/pragmabits/precept/plugin
@@ -506,6 +516,16 @@ keeps the test files out of it.
   `linters.exclusions` as the path separator (`NormalizePathInRegex`), and the
   command does not: there, a pattern with a `/` matches no path the command
   reads.
+- A key written with a dot that names what the command reads, in `run`,
+  `linters.exclusions` or the command's settings, native or as a custom
+  linter, as `run.build-tags: [precept]` at the top of a `.golangci.yml`, is
+  refused, where golangci-lint reads it as the keys it names: write it nested.
+  A key with a dot elsewhere, as an import path in another linter's settings,
+  is not read.
+- A `run` written as anything but a map is refused. golangci-lint refuses it
+  too, but with `--tests` or `--modules-download-mode` on its command line it
+  accepts or refuses the same file from one run to the next, as a map happens
+  to iterate.
 - Under go vet, `run.tests: false` drops the findings in the test files, but
   paircheck still analyzes each package with them: an error variable a test
   file sets to nil, or a rule on a function a test file declares, can change

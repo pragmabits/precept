@@ -175,6 +175,12 @@ var buildTags = []struct {
 		flags:  []string{"--build-tags=precept"},
 		tagged: true,
 	},
+	{
+		name:   "flag added to text",
+		run:    "other,precept",
+		flags:  []string{"--build-tags=more"},
+		tagged: true,
+	},
 }
 
 // withBuildTags is the run section that writes run.build-tags as value, or

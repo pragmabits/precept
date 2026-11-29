@@ -167,8 +167,9 @@ and loses the error on the next. Its findings go through the command's
 its file set maps it, so one the command places past a `//line` directive is
 reported at the same offset of a copy of its file without directives
 (`printedAt`). Of the run section, `run.tests: false` drops the findings in
-test files, which go vet always analyzes, and `run.build-tags` and
-`run.relative-path-mode: wd` are refused (`vetTests`).
+test files, which go vet always analyzes, and a `run.build-tags` that names a
+tag, a blank one naming none, and `run.relative-path-mode: wd` are refused
+(`vetTests`).
 
 ### `cmd/paircheck/` and `cmd/defcheck/`, the commands
 
@@ -198,6 +199,16 @@ as one instead (`driver.Vet`).
   file are folded to lower case as viper folds them (`folded`), and two that
   fold alike are refused, inside a rule of `linters.exclusions.rules` too,
   where viper does not fold them and mapstructure matches them in any case.
+  The file is then read as viper's `AllSettings` hands it over (`flattened`):
+  a null and a key holding nothing but empty maps and nulls are left out, but
+  `run.tests` and `run.modules-download-mode`, which flags bind; nothing in a
+  list is touched; and a key written with a dot that lies inside or holds a
+  path the command reads (`pathsRead`: `run`, `linters.exclusions` and the
+  linter's settings, native or custom), which viper reads as the keys it
+  names, is refused, and one elsewhere is kept. A section that is not a map
+  is refused (`sectionOf`), but `linters.settings.custom`, a map, which may be
+  a list of maps (`customOf`). A refusal of what the file writes names its
+  path (`Setup.refusal`), and that of a flag does not.
 - A finding in a generated file is dropped as golangci-lint drops it:
   `linters.exclusions.generated` of a `.golangci.yml`, read weakly, `strict`
   (`ast.IsGenerated`) when it is not written or empty, `lax` by the markers of
@@ -225,7 +236,12 @@ as one instead (`driver.Vet`).
 - The rules come from the command's own YAML (`rules:` at the top), or from a
   `.golangci.yml`, as native settings (`linters.settings.<linter>`) or as
   plugin settings (`linters.settings.custom.<linter>.settings`). A file
-  carrying both is refused: golangci-lint applies the plugin's.
+  carrying both is refused: golangci-lint applies the plugin's. A plugin
+  written of `type: module` with no settings has the zero configuration, as
+  golangci-lint hands it nil settings, and so do native settings written
+  empty or null, a key told before the flattening. The linter's own custom
+  entry, of neither `type: module` nor a `path`, or of both, is refused, as
+  golangci-lint refuses it; the entries of other names are not read.
 - It runs `checker.Analyze` over `packages.Load` and prints each distinct error
   once, in the order of the build: the load errors of the packages as they
   build without their tests, and those of the test variants only once the
@@ -266,6 +282,11 @@ sit at the repository root: golangci-lint-action builds any root
   `cmd/defcheck/testdata`, `cgo` for a file that imports `C`, `directive`
   for `//line` directives, and `exclusions` for `linters.exclusions` and
   `//nolint`.
+- **The driver's own tests** are internal (`package driver`), since what they
+  reach is not exported: the weak decoding, with tables of what golangci-lint
+  v2.15.0 decodes each input to (viper's `Unmarshal` with its
+  `DecodeHookFunc`, and golangci-lint itself for an empty map), and what no
+  command's `testdata` reaches. When the pin moves, measure the tables again.
 - **End to end:** a `linter` is an analyzer as the suite checks it: its name,
   its project, its rules and the configurations it refuses. `linters()` is
   both, for a test that checks each alike. `e2e/testdata/project` (paircheck) and
@@ -304,12 +325,14 @@ sit at the repository root: golangci-lint-action builds any root
 
 ## Pins that move together
 
-- **golangci-lint's version** is written in five places:
+- **golangci-lint's version** is written in six places:
   - `plugin/.custom-gcl.yml`;
   - both golangci-lint-action steps in `.github/workflows/ci.yml`;
   - the `.custom-gcl.yml` example in `README.md`;
   - `golangci_commit` in the `Makefile`, the commit the tag must name, or
-    `make golangci` refuses to build.
+    `make golangci` refuses to build;
+  - the header of the tables of `internal/driver/config_test.go`, whose values
+    are measured again against the new version.
 
   Dependabot updates none of them.
 - **Dependency versions:** `golang.org/x/tools`, `golang.org/x/mod`,
@@ -318,21 +341,31 @@ sit at the repository root: golangci-lint-action builds any root
 - **What the commands copy from golangci-lint**, in `internal/driver`:
   `split` follows its `filterDuplicatePackages` and, but for the test main,
   its `filterTestMainPackages` (`pkg/lint/package.go`); `Loading.Config` its
-  `makeBuildFlags`; `testsOf`, `tagsOf`, `modeOf` and `text` the weak decoding
-  of mapstructure; `folded` viper's `insensitiviseMap`; `LoadingOf` the
-  precedence of viper and of `applyStringSliceHack`; `generatedOf`,
+  `makeBuildFlags`; `testsOf`, `tagsOf`, `modeOf`, `booleanOf`, `listOf` and
+  `text` the weak decoding of mapstructure, with the
+  `StringToSliceHookFunc(",")` of `DecodeHookFunc`; `flattened` viper's
+  `AllSettings`, which leaves out a null and a key holding nothing but empty
+  maps and nulls, unless a flag binds the key (`bound`, the flags of
+  `pkg/commands/flagsets.go`); `sectionOf` and `mapOf` mapstructure's refusal
+  of a struct it is not handed a map for, and `customOf` its
+  `decodeMapFromSlice`; `pluginOf` which custom linter golangci-lint builds
+  from a module (`builder_plugin_module.go`) and, for the linter's own entry,
+  the refusals of `CustomLinterSettings.Validate`
+  (`pkg/config/linters_settings.go`);
+  `folded` viper's `insensitiviseMap`; `LoadingOf` the precedence of viper and
+  of `applyStringSliceHack`; `generatedOf`,
   `laxMarkers` and `Generated.generated` the default of `pkg/config/loader.go`
   and the matcher of
   `pkg/result/processors/exclusion_generated_file_matcher.go`; `filter.kept`
   the order of `NewRunner` (`pkg/lint/runner.go`) and its `PathRelativity`;
   `exclusionsOf`, `rulesOf`, `ruleOf`, `validRule`, `patternsOf`,
-  `checkPresets`, `warnUnusedOf` and `listOf` the decoding and validation of
-  `pkg/config/linters_exclusions.go` and `base_rule.go`, weakly typed, with
-  the `StringToSliceHookFunc(",")` of `DecodeHookFunc`; `excludes` its
-  `ExclusionPaths`, `unmatched`, `matches` and `String` its `ExclusionRules`
-  and `baseRule`, and `sourceLines` its `LineCache.GetLine`; `relativeTo.base`
-  its `GetBasePath` (`pkg/fsutils/basepath.go`); `silencesIn` and `silenceOf`
-  its `NolintFilter`, but for the lines a `//line` directive gives; `placed` its
+  `checkPresets` and `warnUnusedOf` the decoding and validation of
+  `pkg/config/linters_exclusions.go` and `base_rule.go`, weakly typed;
+  `excludes` its `ExclusionPaths`, `unmatched`, `matches` and `String` its
+  `ExclusionRules` and `baseRule`, and `sourceLines` its `LineCache.GetLine`;
+  `relativeTo.base` its `GetBasePath` (`pkg/fsutils/basepath.go`);
+  `silencesIn` and `silenceOf` its `NolintFilter`, but for the lines a `//line`
+  directive gives; `placed` its
   `GetFilePositionFor` (`pkg/goanalysis/position.go`) and, but for the lookup
   by name, its `FilenameUnadjuster`; `placedFindings` its `InvalidIssue`,
   which drops a finding outside a Go file; and `report` the warning of
