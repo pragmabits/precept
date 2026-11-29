@@ -11,7 +11,7 @@ bin := $(or $(shell go env GOBIN),$(firstword $(subst :, ,$(shell go env GOPATH)
 # names this commit. A new version there needs its commit here. The seconds
 # between the check and the clone are not covered.
 golangci_version := $(shell sed -n 's/^version: //p' plugin/.custom-gcl.yml)
-golangci_commit := 114493f9b3e7257d29e4130f2b4a4aadefbb6845
+golangci_commit := 25c5369a93aacb8cccea0d46e1569ca4a194564d
 
 .DEFAULT_GOAL := help
 
